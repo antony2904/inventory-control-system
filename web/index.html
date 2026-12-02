@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoltStock — Inventory &amp; Stock Control</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div>
+          <h1>VoltStock</h1>
+          <p class="subtitle">Electronics Retail Inventory &amp; Stock Control</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="themeToggleBtn" class="btn btn-ghost" type="button" title="Toggle Light/Dark Theme">
+          <span id="themeIcon">☀</span>
+          <span id="themeLabel">Light</span>
+        </button>
+        <a id="exportCsvBtn" class="btn btn-secondary" href="/api/reports/export.csv">
+          Export CSV
+        </a>
+        <button id="openAddProductBtn" class="btn btn-primary" type="button">
+          + Add Product
+        </button>
+      </div>
+    </header>
+
+    <!-- KPI Overview Cards -->
+    <section class="kpi-grid" aria-label="Inventory metrics">
+      <article class="kpi-card" style="--delay: 0ms">
+        <span class="kpi-label">Active SKUs</span>
+        <strong class="kpi-value" id="kpiActiveSkus">0</strong>
+        <span class="kpi-hint" id="kpiTotalSkusHint">0 total registered</span>
+      </article>
+
+      <article class="kpi-card" style="--delay: 60ms">
+        <span class="kpi-label">Units in Stock</span>
+        <strong class="kpi-value" id="kpiTotalUnits">0</strong>
+        <span class="kpi-hint">Ledger-verified balance</span>
+      </article>
+
+      <article class="kpi-card kpi-alert" style="--delay: 120ms">
+        <span class="kpi-label">Low-Stock Alerts</span>
+        <strong class="kpi-value" id="kpiLowStock">0</strong>
+        <span class="kpi-hint">At or below reorder threshold</span>
+      </article>
+
+      <article class="kpi-card" style="--delay: 180ms">
+        <span class="kpi-label">Stock Valuation</span>
+        <strong class="kpi-value" id="kpiStockValue">$0.00</strong>
+        <span class="kpi-hint">Active retail stock value</span>
+      </article>
+    </section>
+
+    <!-- Low Stock Banner -->
+    <div id="lowStockBanner" class="alert-banner hidden" role="status">
+      <div class="alert-banner-left">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span id="lowStockBannerText">Items need restocking.</span>
+      </div>
+      <button id="viewLowStockFromBanner" class="btn btn-warning-sm" type="button">
+        Review Low Stock
+      </button>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs-bar" aria-label="Dashboard views">
+      <div class="tabs-group" role="tablist">
+        <button class="tab-btn active" data-tab="catalog" role="tab" aria-selected="true">
+          Product Catalog
+        </button>
+        <button class="tab-btn" data-tab="low-stock" role="tab" aria-selected="false">
+          Low-Stock Report
+          <span class="tab-badge hidden" id="lowStockTabBadge">0</span>
+        </button>
+        <button class="tab-btn" data-tab="daily" role="tab" aria-selected="false">
+          Daily Summary
+        </button>
+      </div>
+    </nav>
+
+    <!-- TAB 1: Product Catalog -->
+    <section id="tab-catalog" class="panel tab-panel active">
+      <div class="toolbar">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <path d="M21 21l-4.35-4.35" stroke-linecap="round" />
+          </svg>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Search by SKU, product name, or category..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="toolbar-filters">
+          <div id="categoryPills" class="category-pills"></div>
+          <label class="toggle-chip">
+            <input id="showInactiveToggle" type="checkbox" />
+            <span>Show Inactive</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Product</th>
+              <th>Category</th>
+              <th class="num">Unit Price</th>
+              <th>Stock vs Reorder</th>
+              <th>Status</th>
+              <th class="actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="catalogTableBody"></tbody>
+        </table>
+        <div id="catalogEmptyState" class="empty-state hidden">
+          No products match your current filter.
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Low-Stock Report -->
+    <section id="tab-low-stock" class="panel tab-panel hidden">
+      <div class="panel-header">
+        <div>
+          <h2>Low-Stock Reorder Watchlist</h2>
+          <p class="muted">Active products whose available stock is at or below their reorder level.</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Product</th>
+              <th>Category</th>
+              <th class="num">Available</th>
+              <th class="num">Reorder Level</th>
+              <th class="num">Shortfall</th>
+              <th class="actions-col">Quick Restock</th>
+            </tr>
+          </thead>
+          <tbody id="lowStockTableBody"></tbody>
+        </table>
+        <div id="lowStockEmptyState" class="empty-state hidden">
+          All active products are healthy above their reorder threshold.
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Daily Movement Summary -->
+    <section id="tab-daily" class="panel tab-panel hidden">
+      <div class="panel-header daily-header">
+        <div>
+          <h2>Daily Movement Summary</h2>
+          <p class="muted">Traceable audit summary of stock received and issued on a specific date.</p>
+        </div>
+        <div class="date-picker-wrap">
+          <label for="dailyDateInput">Date</label>
+          <input id="dailyDateInput" type="date" />
+        </div>
+      </div>
+
+      <div class="daily-kpis">
+        <div class="mini-stat">
+          <span>Total Received</span>
+          <strong id="dailyTotalReceived" class="text-success">+0</strong>
+        </div>
+        <div class="mini-stat">
+          <span>Total Issued</span>
+          <strong id="dailyTotalIssued" class="text-danger">-0</strong>
+        </div>
+        <div class="mini-stat">
+          <span>Net Change</span>
+          <strong id="dailyNetChange">0</strong>
+        </div>
+      </div>
+
+      <div class="daily-grid">
+        <div class="subpanel">
+          <h3>Per-Product Totals</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>Product</th>
+                  <th class="num">Received</th>
+                  <th class="num">Issued</th>
+                  <th class="num">Net</th>
+                </tr>
+              </thead>
+              <tbody id="dailySummaryBody"></tbody>
+            </table>
+            <div id="dailySummaryEmpty" class="empty-state hidden">
+              No stock movements on this date.
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel">
+          <h3>Transaction Ledger</h3>
+          <div id="dailyTimeline" class="timeline"></div>
+          <div id="dailyTimelineEmpty" class="empty-state hidden">
+            No transactions logged on this date.
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Add / Edit Product Modal -->
+  <div id="productModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="productModalTitle">Add Product</h3>
+        <button class="icon-close" data-close-modal="productModalBackdrop" type="button" aria-label="Close">&times;</button>
+      </div>
+      <form id="productForm" class="modal-form">
+        <input type="hidden" id="productEditMode" value="add" />
+        <input type="hidden" id="productOriginalSku" value="" />
+
+        <div class="form-row">
+          <label for="prodSku">SKU</label>
+          <input id="prodSku" type="text" placeholder="e.g. ELEC-USB-009" required />
+        </div>
+        <div class="form-row">
+          <label for="prodName">Product Name</label>
+          <input id="prodName" type="text" placeholder="e.g. USB-C Hub 7-in-1" required />
+        </div>
+        <div class="form-row">
+          <label for="prodCategory">Category</label>
+          <input id="prodCategory" type="text" placeholder="e.g. Peripherals" required />
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="prodPrice">Unit Price ($)</label>
+            <input id="prodPrice" type="number" step="0.01" min="0.01" placeholder="29.99" required />
+          </div>
+          <div class="form-row">
+            <label for="prodReorder">Reorder Level</label>
+            <input id="prodReorder" type="number" step="1" min="0" value="5" required />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" data-close-modal="productModalBackdrop" type="button">Cancel</button>
+          <button id="productSubmitBtn" class="btn btn-primary" type="submit">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Receive / Issue Stock Modal -->
+  <div id="movementModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="movementModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="movementModalTitle">Record Stock Movement</h3>
+        <button class="icon-close" data-close-modal="movementModalBackdrop" type="button" aria-label="Close">&times;</button>
+      </div>
+      <form id="movementForm" class="modal-form">
+        <input type="hidden" id="moveSku" />
+        <input type="hidden" id="moveCurrentStock" />
+
+        <div class="movement-banner">
+          <div>
+            <span class="sku-pill" id="moveProductSkuLabel">SKU</span>
+            <strong id="moveProductNameLabel">Product</strong>
+          </div>
+          <div class="stock-pill">
+            Available: <strong id="moveAvailableLabel">0</strong>
+          </div>
+        </div>
+
+        <div class="segmented-control" role="group" aria-label="Movement type">
+          <button type="button" class="seg-btn active" data-move-type="RECEIVE">Receive (+)</button>
+          <button type="button" class="seg-btn" data-move-type="ISSUE">Issue (-)</button>
+        </div>
+
+        <div class="form-row">
+          <label for="moveQty">Quantity</label>
+          <input id="moveQty" type="number" step="1" min="1" value="1" required />
+          <small id="movePreviewText" class="field-hint">Projected balance: 0</small>
+        </div>
+
+        <div class="form-row">
+          <label for="moveRef">Reference / Reason</label>
+          <input id="moveRef" type="text" placeholder="e.g. PO-1042 or Customer Sale #108" required />
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" data-close-modal="movementModalBackdrop" type="button">Cancel</button>
+          <button id="movementSubmitBtn" class="btn btn-primary" type="submit">Confirm Movement</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Slide-over Movement History Drawer -->
+  <div id="historyDrawerBackdrop" class="drawer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="historyDrawerTitle">
+    <aside class="drawer-panel">
+      <div class="modal-header">
+        <div>
+          <h3 id="historyDrawerTitle">Movement History</h3>
+          <p class="muted" id="historyDrawerSubtitle"></p>
+        </div>
+        <button id="closeHistoryDrawerBtn" class="icon-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div id="historyDrawerBody" class="drawer-body"></div>
+    </aside>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

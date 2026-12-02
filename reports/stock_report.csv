@@ -1,0 +1,6 @@
+SKU,Name,Category,Unit Price,Current Stock,Reorder Level,Low Stock,Stock Value,Status
+ELEC-AUD-003,Wireless Earbuds Pro,Audio,79.00,4,4,YES,316.00,Active
+ELEC-CAB-002,Braided USB-C Cable 2m,Cables,12.50,7,10,YES,87.50,Active
+ELEC-PER-004,Mechanical Keyboard TKL,Peripherals,89.50,8,3,NO,716.00,Active
+ELEC-PWR-005,10000mAh Power Bank,Power,34.99,5,6,YES,174.95,Active
+ELEC-USB-001,USB-C Fast Charger 65W,Chargers,29.99,11,5,NO,329.89,Active
