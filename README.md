@@ -86,6 +86,25 @@ python -m unittest discover -s tests -v
 
 ---
 
+## Deploy Online (Render / Railway)
+
+The repository includes `Procfile`, `render.yaml`, and `requirements.txt`, and `web_app.py` automatically reads the `PORT` environment variable.
+
+### Deploy on Render (Blueprint / Web Service)
+
+1. Sign in to [Render](https://render.com) with GitHub.
+2. Click **New + → Blueprint** (or **Web Service**) and select `antony2904/inventory-control-system`.
+3. Render automatically picks up `render.yaml` (`startCommand: python web_app.py --host 0.0.0.0 --seed` and `/api/health`).
+
+### Deploy on Railway
+
+1. Sign in to [Railway](https://railway.app) and click **New Project → Deploy from GitHub repo**.
+2. Select `antony2904/inventory-control-system`; Railway reads `Procfile` automatically.
+
+> **Persistence note:** On free ephemeral instances (such as Render's free tier), the local SQLite file resets on redeploy/restart and re-seeds sample data. Attach a persistent volume and set `INVENTORY_DB_PATH=/path/to/volume/inventory.db` for permanent cloud storage.
+
+---
+
 ## Acceptance Criteria Coverage
 
 - **Unique SKU**: Enforced by `UNIQUE COLLATE NOCASE` in SQLite and mapped to `DuplicateSKUError`.
