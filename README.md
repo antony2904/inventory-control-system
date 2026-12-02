@@ -2,6 +2,8 @@
 
 A clean, modular Python + SQLite application built for a small electronics retailer to manage products, record traceable stock movements, prevent overselling, monitor low-stock alerts, and export CSV reports.
 
+**Live Demo:** https://voltstock-inventory.onrender.com
+
 ---
 
 ## Project Structure
